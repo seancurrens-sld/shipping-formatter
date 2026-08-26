@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Shipping Block Formatter</title>
+<style>
+  :root {
+    --border: #d0d5dd;
+    --accent: #1a56db;
+    --bg: #f8f9fb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, Segoe UI, Arial, sans-serif;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+    background: var(--bg);
+    color: #1a1a1a;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 850px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .sticky-panel {
+    position: sticky;
+    top: 24px;
+  }
+  .section {
+    margin-top: 20px;
+  }
+  .field-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 14px;
+    margin-bottom: 4px;
+  }
+  label:first-child { margin-top: 0; }
+  .field-check { display: none; color: #1a7f37; }
+  input[type=text], textarea, select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; }
+  input.narrow-field { width: 130px; }
+  .hint { font-size: 12px; color: #888; margin-top: 3px; }
+  .tracking-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .tracking-grid input {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .checkbox-row input { margin-top: 3px; }
+  .checkbox-row label { margin: 0; font-weight: 600; }
+  .checkbox-row .hint { margin-left: 24px; margin-top: 2px; }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 16px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    width: 100%;
+    margin-top: 18px;
+  }
+  .btn-primary:hover { background: #1543ad; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-copy {
+    background: #f2f4f7;
+    border: 1px solid var(--border);
+    color: #1a1a1a;
+    width: 100%;
+    margin-top: 12px;
+  }
+  .btn-copy:hover { background: #e8eaee; }
+  .btn-copy:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-narrow { width: auto; display: inline-block; }
+  #estimatedDelivery:not(.has-value)::-webkit-datetime-edit-year-field,
+  #estimatedDelivery:not(.has-value)::-webkit-datetime-edit-month-field,
+  #estimatedDelivery:not(.has-value)::-webkit-datetime-edit-day-field,
+  #estimatedDelivery:not(.has-value)::-webkit-datetime-edit-text {
+    color: transparent;
+  }
+  #output {
+    min-height: 160px;
+    background: #fff;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #000000;
+  }
+  #output p { margin: 0 0 14px 0; }
+  #output p:last-child { margin-bottom: 0; }
+  #output a { color: #1155cc; }
+  #output .placeholder { color: #999; font-style: italic; }
+  #status {
+    font-size: 13px;
+    margin-top: 8px;
+    height: 18px;
+    color: #1a7f37;
+  }
+  .import-rows {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: white;
+  }
+  .import-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #eee;
+    font-size: 12px;
+  }
+  .import-row:last-child { border-bottom: none; }
+  .import-row input { margin-top: 2px; }
+  .import-row .meta { color: #555; }
+  .import-row .meta strong { color: #1a1a1a; }
+  .import-error { color: #b42318; font-size: 12px; margin-top: 6px; }
+  .btn-secondary {
+    background: var(--accent);
+    color: white;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .btn-secondary:hover { background: #1543ad; }
+  .drop-zone {
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    text-align: center;
+    color: #888;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .drop-zone:hover { background: #f8fafc; }
+  .drop-zone.dragover {
+    border-color: var(--accent);
+    background: #eef2ff;
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <div class="panel">
+    <label for="invoiceUrl">Invoice link</label>
+    <input type="text" id="invoiceUrl">
+
+    <label for="waveInvoiceText">Paste Invoice</label>
+    <textarea id="waveInvoiceText" rows="3"></textarea>
+    <div id="invoiceParseError" class="import-error"></div>
+
+    <div class="field-row">
+      <div>
+        <label for="invoiceNumber">Invoice number <span class="field-check" id="invoiceNumberCheck">✓</span></label>
+        <input type="text" id="invoiceNumber" class="narrow-field">
+      </div>
+      <div>
+        <label for="invoiceAmount">Invoice amount <span class="field-check" id="invoiceAmountCheck">✓</span></label>
+        <input type="text" id="invoiceAmount" class="narrow-field">
+      </div>
+      <div>
+        <label for="poNumber">P.O. number</label>
+        <input type="text" id="poNumber" class="narrow-field">
+      </div>
+    </div>
+
+    <label for="orderDescription">Order description <span class="field-check" id="orderDescriptionCheck">✓</span></label>
+    <input type="text" id="orderDescription">
+
+    <div class="section">
+      <div id="pirateShipDropZone" class="drop-zone">Drop Pirate Ship file here</div>
+      <input type="file" id="pirateShipFile" accept=".csv,.xlsx" style="display:none;">
+      <div id="importError" class="import-error"></div>
+      <div id="importRows" class="import-rows" style="display:none;"></div>
+      <button class="btn-secondary" id="importBtn" style="display:none;">Import selected rows</button>
+
+      <label>Tracking numbers</label>
+      <div class="tracking-grid" id="trackingGrid"></div>
+      <div id="trackingWarnings" class="import-error"></div>
+
+      <div class="checkbox-row" id="individualLinksRow">
+        <input type="checkbox" id="individualLinks">
+        <div>
+          <label for="individualLinks">Show individual package links instead of one combined link</label>
+          <div class="hint" id="individualLinksHint">Unchecked: one combined "Track all N USPS packages" link. Checked: a separate link per package.</div>
+        </div>
+      </div>
+
+      <label for="estimatedDelivery">Estimated delivery</label>
+      <input type="date" id="estimatedDelivery">
+    </div>
+
+    <div class="section">
+      <label for="shipTo">Shipping Address <span class="field-check" id="shipToCheck">✓</span></label>
+      <textarea id="shipTo" rows="5"></textarea>
+    </div>
+
+    <button class="btn-copy btn-narrow" id="generateBtn">Generate block</button>
+    <button type="button" class="btn-copy btn-narrow" id="clearBtn">Clear form</button>
+  </div>
+
+  <div class="panel sticky-panel">
+    <label>Preview</label>
+    <div id="output"></div>
+    <button class="btn-primary" id="copyBtn" disabled>Copy Gmail block</button>
+    <div id="status"></div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  let currentCarrier = 'UPS';
+  const individualLinksEl = document.getElementById('individualLinks');
+  const outputEl = document.getElementById('output');
+  const copyBtn = document.getElementById('copyBtn');
+  const statusEl = document.getElementById('status');
+  const trackingGridEl = document.getElementById('trackingGrid');
+
+  const INITIAL_TRACKING_BOXES = 2;
+  const MAX_TRACKING_BOXES = 30;
+  const AUTO_GROW_INCREMENT = 2;
+
+  for (let i = 0; i < INITIAL_TRACKING_BOXES; i++) {
+    addTrackingBox();
+  }
+
+  function addTrackingBox() {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'tracking-box';
+    trackingGridEl.appendChild(input);
+    return input;
+  }
+
+  function ensureTrackingBoxCount(n) {
+    while (trackingGridEl.children.length < n) addTrackingBox();
+  }
+
+  trackingGridEl.addEventListener('input', function (e) {
+    if (!e.target.classList.contains('tracking-box')) return;
+    const boxes = trackingGridEl.querySelectorAll('.tracking-box');
+    const isLast = e.target === boxes[boxes.length - 1];
+    if (isLast && e.target.value.trim() && boxes.length < MAX_TRACKING_BOXES) {
+      ensureTrackingBoxCount(Math.min(boxes.length + AUTO_GROW_INCREMENT, MAX_TRACKING_BOXES));
+    }
+  });
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function formatDeliveryDate(isoDate) {
+    if (!isoDate) return '';
+    const parts = isoDate.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
+  function upsUrl(num) {
+    return 'https://www.ups.com/track?loc=en_US&requester=ST&tracknum=' + encodeURIComponent(num);
+  }
+
+  function uspsUrl(nums) {
+    return 'https://tools.usps.com/go/TrackConfirmAction?tLabels=' + nums.map(encodeURIComponent).join(',');
+  }
+
+  let lastUspsChoice = false;
+  const individualLinksRow = document.getElementById('individualLinksRow');
+
+  const estimatedDeliveryEl = document.getElementById('estimatedDelivery');
+  function updateDateHasValue() {
+    estimatedDeliveryEl.classList.toggle('has-value', !!estimatedDeliveryEl.value);
+  }
+  estimatedDeliveryEl.addEventListener('input', updateDateHasValue);
+  estimatedDeliveryEl.addEventListener('change', updateDateHasValue);
+  updateDateHasValue();
+
+  function updateCarrierUI() {
+    const isUps = currentCarrier === 'UPS';
+    if (isUps) {
+      individualLinksEl.checked = true;
+      individualLinksRow.style.display = 'none';
+    } else {
+      individualLinksEl.checked = lastUspsChoice;
+      individualLinksRow.style.display = 'flex';
+    }
+  }
+
+  individualLinksEl.addEventListener('change', function () {
+    if (currentCarrier !== 'UPS') {
+      lastUspsChoice = individualLinksEl.checked;
+    }
+  });
+
+  function detectCarrierFromTrackingNumbers(numbers) {
+    for (const num of numbers) {
+      if (/^1Z/i.test(num)) return 'UPS';
+      if (/^\d{10,}$/.test(num)) return 'USPS';
+    }
+    return null;
+  }
+
+  updateCarrierUI();
+
+  function buildTrackingHtml(carrier, numbers, showIndividual) {
+    const count = numbers.length;
+    if (count === 0) return '';
+
+    // A single tracking number is the same link whether shown "individually" or "combined".
+    if (count === 1) {
+      const url = carrier === 'UPS' ? upsUrl(numbers[0]) : uspsUrl(numbers);
+      return '<strong>Tracking:</strong><br>' +
+        '<a href="' + url + '">' + escapeHtml(numbers[0]) + '</a>';
+    }
+
+    if (carrier === 'UPS' || showIndividual) {
+      const links = numbers.map(function (num) {
+        const url = carrier === 'UPS' ? upsUrl(num) : uspsUrl([num]);
+        return '<a href="' + url + '">' + escapeHtml(num) + '</a>';
+      });
+      return '<strong>Tracking (' + count + ' ' + carrier + ' packages):</strong><br>' + links.join('<br>');
+    }
+
+    if (count <= 35) {
+      return '<strong>Tracking:</strong><br>' +
+        '<a href="' + uspsUrl(numbers) + '">Track all ' + count + ' USPS packages</a>';
+    }
+    // USPS combined link supports max 35 numbers — split into chunks
+    const chunks = [];
+    for (let i = 0; i < count; i += 35) chunks.push(numbers.slice(i, i + 35));
+    const chunkLinks = chunks.map(function (chunk, idx) {
+      var start = idx * 35 + 1;
+      var end = start + chunk.length - 1;
+      return '<a href="' + uspsUrl(chunk) + '">Track USPS packages ' + start + '–' + end + '</a>';
+    });
+    return '<strong>Tracking (' + count + ' USPS packages):</strong><br>' + chunkLinks.join('<br>');
+  }
+
+  function looksLikeValidTracking(carrier, num) {
+    if (carrier === 'UPS') return /^1Z[0-9A-Z]{16}$/i.test(num);
+    return /^\d{20,22}$/.test(num);
+  }
+
+  function computeTrackingWarnings(carrier, numbers) {
+    const warnings = [];
+    const seen = {};
+    const dupes = [];
+    numbers.forEach(function (n) {
+      if (seen[n] && dupes.indexOf(n) === -1) dupes.push(n);
+      seen[n] = true;
+    });
+    if (dupes.length > 0) {
+      warnings.push('Duplicate tracking number' + (dupes.length > 1 ? 's' : '') + ': ' + dupes.join(', '));
+    }
+    const invalid = numbers.filter(function (n) { return !looksLikeValidTracking(carrier, n); });
+    if (invalid.length > 0) {
+      warnings.push('Doesn’t look like a valid ' + carrier + ' tracking number: ' + invalid.join(', '));
+    }
+    return warnings;
+  }
+
+  function buildInvoiceHtml(url, number, amount) {
+    url = url.trim();
+    number = number.trim();
+    amount = amount.trim();
+    const amountText = amount ? (amount.startsWith('$') ? amount : '$' + amount) : '';
+    const amountHtml = amountText ? ' — ' + escapeHtml(amountText) : '';
+    if (url && number) {
+      return '<a href="' + escapeHtml(url) + '">View Invoice #' + escapeHtml(number) + '</a>' + amountHtml;
+    }
+    if (number) {
+      return 'Invoice #' + escapeHtml(number) + amountHtml;
+    }
+    if (url) {
+      return '<a href="' + escapeHtml(url) + '">View Invoice</a>' + amountHtml;
+    }
+    if (amountText) {
+      return escapeHtml(amountText);
+    }
+    return '';
+  }
+
+  function generateBlock() {
+    const invoiceUrl = document.getElementById('invoiceUrl').value;
+    const invoiceNumber = document.getElementById('invoiceNumber').value;
+    const invoiceAmount = document.getElementById('invoiceAmount').value;
+    const orderDescription = document.getElementById('orderDescription').value.trim();
+    const shipTo = document.getElementById('shipTo').value.trim();
+    const trackingNumbers = Array.prototype.map.call(
+      trackingGridEl.querySelectorAll('.tracking-box'),
+      function (el) { return el.value.trim(); }
+    ).filter(Boolean);
+
+    const detected = detectCarrierFromTrackingNumbers(trackingNumbers);
+    if (detected && detected !== currentCarrier) {
+      currentCarrier = detected;
+      updateCarrierUI();
+    }
+    const carrier = currentCarrier;
+    const showIndividual = individualLinksEl.checked;
+    const estimatedDelivery = document.getElementById('estimatedDelivery').value.trim();
+
+    const trackingWarningsEl = document.getElementById('trackingWarnings');
+    trackingWarningsEl.innerHTML = computeTrackingWarnings(carrier, trackingNumbers).join('<br>');
+
+    const paragraphs = [];
+
+    const poNumber = document.getElementById('poNumber').value.trim();
+
+    const invoiceHtml = buildInvoiceHtml(invoiceUrl, invoiceNumber, invoiceAmount);
+    if (invoiceHtml) paragraphs.push(invoiceHtml);
+
+    if (poNumber) {
+      paragraphs.push('<strong>P.O. Number:</strong> ' + escapeHtml(poNumber));
+    }
+
+    if (estimatedDelivery) {
+      paragraphs.push('<strong>Estimated Delivery:</strong> ' + formatDeliveryDate(estimatedDelivery));
+    }
+
+    if (orderDescription) {
+      paragraphs.push('<strong>Order:</strong> ' + escapeHtml(orderDescription));
+    }
+
+    if (shipTo) {
+      const shipToClean = shipTo.split('\n')
+        .filter(function (line) { return !/^\s*(united states(\s+of\s+america)?|u\.?s\.?a?\.?)\s*$/i.test(line); })
+        .join('\n').trim();
+      const shipToHtml = escapeHtml(shipToClean).split('\n').join('<br>');
+      paragraphs.push('<strong>Shipping Address:</strong><br>' + shipToHtml);
+    }
+
+    const trackingHtml = buildTrackingHtml(carrier, trackingNumbers, showIndividual);
+    if (trackingHtml) paragraphs.push(trackingHtml);
+
+    if (paragraphs.length === 0) {
+      outputEl.innerHTML = '<p class="placeholder">Nothing to show yet — fill in at least one field.</p>';
+      copyBtn.disabled = true;
+      return;
+    }
+
+    outputEl.innerHTML = paragraphs.map(function (p) { return '<p>' + p + '</p>'; }).join('');
+    copyBtn.disabled = false;
+    statusEl.textContent = '';
+  }
+
+  function copyBlock() {
+    const range = document.createRange();
+    range.selectNodeContents(outputEl);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (e) {
+      copied = false;
+    }
+    selection.removeAllRanges();
+
+    if (copied) {
+      statusEl.textContent = '';
+      const originalLabel = copyBtn.textContent;
+      copyBtn.textContent = '✓ Copied to Clipboard';
+      setTimeout(function () { copyBtn.textContent = originalLabel; }, 1500);
+    } else {
+      statusEl.textContent = 'Copy failed — select the block above and press Ctrl+C.';
+    }
+  }
+
+  // ---- Wave invoice text parsing ----
+
+  function parseInvoiceItems(text) {
+    const sectionMatch = text.match(/Items\s*\n?\s*Quantity\s*\n?\s*Price\s*\n?\s*Amount\s*\n([\s\S]*?)\nTotal:/i);
+    if (!sectionMatch) return [];
+    const lines = sectionMatch[1].split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+
+    const items = [];
+    let i = 0;
+    while (i < lines.length) {
+      const nameLines = [];
+      while (i < lines.length && !/^[\d,]+\s/.test(lines[i])) {
+        nameLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) {
+        const qtyMatch = lines[i].match(/^([\d,]+)/);
+        const qty = qtyMatch ? qtyMatch[1] : '';
+        i++;
+        const isShippingLine = /shipping/i.test(nameLines[0] || '');
+        const isZeroQty = qty === '' || parseInt(qty.replace(/,/g, ''), 10) === 0;
+        if (nameLines.length > 0 && !isShippingLine && !isZeroQty) {
+          items.push({
+            qty: qty,
+            name: nameLines[0],
+            subtitle: nameLines.slice(1).join(' ')
+          });
+        }
+      } else {
+        break;
+      }
+    }
+    return items;
+  }
+
+  function findShipToBlock(text) {
+    // Any "ship...:" style label (colon required, so stray mentions like a "Shipping"
+    // line-item or "shipping included" note don't falsely match).
+    let m = text.match(/\bship\w*\b[^:\n]*:[ \t]*\n+([\s\S]*?)(?:\n\s*\n|\n\s*Powered by Wave|$)/i);
+    if (m) return m[1];
+    // Wave's structured "Ship to" header field has no colon — exact phrase only, no wildcard.
+    m = text.match(/(?:shipping address|ship to)\s*\n+([\s\S]*?)(?:\n\s*\n|\n\s*Powered by Wave|$)/i);
+    if (m) return m[1];
+    // No "ship" label at all — some invoices just start the address with "ATTN:" in Notes/Terms.
+    m = text.match(/\battn:?[^\n]*\n[\s\S]*?(?=\n\s*\n|\n\s*Powered by Wave|$)/i);
+    if (m) return m[0];
+    return null;
+  }
+
+  function pluralizeJuniorRangerBadge(text) {
+    return text.replace(/\bJunior Ranger Badge\b(?!s)/g, 'Junior Ranger Badges');
+  }
+
+  function isShopifyInvoice(text) {
+    return /Invoice No\.\s*#\d+/i.test(text);
+  }
+
+  function parseShopifyInvoiceText(text) {
+    const result = { invoiceNumber: '', amount: '', shipTo: '', orderDescription: '', poNumber: '' };
+
+    const numMatch = text.match(/Invoice No\.\s*#?(\d+)/i);
+    if (numMatch) result.invoiceNumber = numMatch[1].trim();
+
+    // "Total $X" but not "Subtotal" — anchored at line start
+    const totalMatch = text.match(/^Total\s+\$?([\d,]+\.\d{2})/m);
+    if (totalMatch) result.amount = totalMatch[1].trim();
+
+    // Ship to block: between "Ship to" and "Invoice No." (no blank line separator in Shopify PDFs)
+    const shipMatch = text.match(/\bShip to\s*\n([\s\S]*?)(?=\n\s*Invoice No\.|\n\s*\n|$)/i);
+    if (shipMatch) {
+      const lines = shipMatch[1].split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.length > 0) result.shipTo = lines.join('\n');
+    }
+
+    // Items: lines with "Name × qty $price $total" pattern
+    const itemRegex = /^(.+?)\s*[×x]\s*([\d,]+)\s+\$[\d,.]+\s+\$[\d,.]+/gm;
+    const items = [];
+    let m;
+    while ((m = itemRegex.exec(text)) !== null) {
+      const name = m[1].trim();
+      const qty = m[2].replace(/,/g, '');
+      if (!/shipping/i.test(name)) items.push({ name: name, qty: qty });
+    }
+    if (items.length > 0) {
+      const joined = items.map(function (it) {
+        const qty = it.qty.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return qty + ' ' + it.name;
+      }).join(' + ');
+      result.orderDescription = pluralizeJuniorRangerBadge(joined);
+    }
+
+    return result;
+  }
+
+  function parseWaveInvoiceText(text) {
+    const result = { invoiceNumber: '', amount: '', shipTo: '', orderDescription: '', poNumber: '' };
+
+    const numMatch = text.match(/Invoice Number:\s*([^\n\r]+)/i);
+    if (numMatch) result.invoiceNumber = numMatch[1].trim();
+
+    const poMatch = text.match(/P\.O\b[^:\n]*[:\-]\s*([^\n\r]+)/i);
+    if (poMatch) result.poNumber = poMatch[1].trim();
+
+    const totalMatch = text.match(/Total:\s*\n?\s*\$?([\d,]+\.\d{2})/i);
+    if (totalMatch) result.amount = totalMatch[1].trim();
+
+    const shipBlock = findShipToBlock(text);
+    if (shipBlock) {
+      const lines = shipBlock.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.length > 0) result.shipTo = lines.join('\n');
+    }
+
+    const items = parseInvoiceItems(text);
+    if (items.length > 0) {
+      const joined = items.map(function (it) {
+        const qty = it.qty.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return qty + ' ' + it.name + (it.subtitle ? ' (' + it.subtitle + ')' : '');
+      }).join(' + ');
+      result.orderDescription = pluralizeJuniorRangerBadge(joined);
+    }
+
+    return result;
+  }
+
+  function applyPastedInvoiceText() {
+    const text = document.getElementById('waveInvoiceText').value;
+    const errorEl = document.getElementById('invoiceParseError');
+    if (!text.trim()) { errorEl.textContent = ''; return; }
+
+    const parsed = isShopifyInvoice(text) ? parseShopifyInvoiceText(text) : parseWaveInvoiceText(text);
+    document.getElementById('poNumber').value = parsed.poNumber || '';
+
+    const targets = [
+      { key: 'invoiceNumber', fieldId: 'invoiceNumber', checkId: 'invoiceNumberCheck', label: 'invoice number' },
+      { key: 'amount', fieldId: 'invoiceAmount', checkId: 'invoiceAmountCheck', label: 'invoice amount' },
+      { key: 'shipTo', fieldId: 'shipTo', checkId: 'shipToCheck', label: 'shipping address' },
+      { key: 'orderDescription', fieldId: 'orderDescription', checkId: 'orderDescriptionCheck', label: 'order description' }
+    ];
+    const missing = [];
+    targets.forEach(function (t) {
+      document.getElementById(t.fieldId).value = parsed[t.key] || '';
+      document.getElementById(t.checkId).style.display = parsed[t.key] ? 'inline' : 'none';
+      if (!parsed[t.key]) missing.push(t.label);
+    });
+
+    errorEl.textContent = missing.length > 0
+      ? 'Couldn’t find in that text — fill in manually: ' + missing.join(', ')
+      : '';
+
+    generateBlock();
+  }
+
+  document.getElementById('waveInvoiceText').addEventListener('paste', function () {
+    setTimeout(applyPastedInvoiceText, 0);
+  });
+
+  [
+    ['invoiceNumber', 'invoiceNumberCheck'],
+    ['invoiceAmount', 'invoiceAmountCheck'],
+    ['shipTo', 'shipToCheck'],
+    ['orderDescription', 'orderDescriptionCheck']
+  ].forEach(function (pair) {
+    document.getElementById(pair[0]).addEventListener('input', function () {
+      document.getElementById(pair[1]).style.display = 'none';
+    });
+  });
+
+  // ---- Pirate Ship import ----
+
+  function parseCsv(text) {
+    const lines = text.split(/\r\n|\r|\n/).filter(function (l) { return l.length > 0; });
+    function parseLine(line) {
+      const cells = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (line[i + 1] === '"') { cur += '"'; i++; }
+            else { inQuotes = false; }
+          } else {
+            cur += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          cells.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur);
+      return cells;
+    }
+    const rows = lines.map(parseLine);
+    const headers = rows[0];
+    return rows.slice(1).map(function (row) {
+      const obj = {};
+      headers.forEach(function (h, i) { obj[h.trim()] = (row[i] || '').trim(); });
+      return obj;
+    });
+  }
+
+  async function inflateZipEntry(bytes, view, entry) {
+    const lh = entry.localHeaderOffset;
+    const lhNameLen = view.getUint16(lh + 26, true);
+    const lhExtraLen = view.getUint16(lh + 28, true);
+    const dataStart = lh + 30 + lhNameLen + lhExtraLen;
+    const compData = bytes.slice(dataStart, dataStart + entry.compSize);
+    if (entry.compMethod === 0) {
+      return new TextDecoder('utf-8').decode(compData);
+    }
+    const stream = new Blob([compData]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const buf = await new Response(stream).arrayBuffer();
+    return new TextDecoder('utf-8').decode(buf);
+  }
+
+  async function readZipEntries(arrayBuffer, names) {
+    const view = new DataView(arrayBuffer);
+    const bytes = new Uint8Array(arrayBuffer);
+    let eocdOffset = -1;
+    for (let i = bytes.length - 22; i >= 0; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+    }
+    if (eocdOffset === -1) throw new Error('Not a valid .xlsx file (zip signature not found).');
+
+    const cdEntries = view.getUint16(eocdOffset + 10, true);
+    let offset = view.getUint32(eocdOffset + 16, true);
+    const entries = {};
+    for (let i = 0; i < cdEntries; i++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) break;
+      const compMethod = view.getUint16(offset + 10, true);
+      const compSize = view.getUint32(offset + 20, true);
+      const nameLen = view.getUint16(offset + 28, true);
+      const extraLen = view.getUint16(offset + 30, true);
+      const commentLen = view.getUint16(offset + 32, true);
+      const localHeaderOffset = view.getUint32(offset + 42, true);
+      const name = new TextDecoder('utf-8').decode(bytes.slice(offset + 46, offset + 46 + nameLen));
+      entries[name] = { compMethod, compSize, localHeaderOffset };
+      offset += 46 + nameLen + extraLen + commentLen;
+    }
+
+    const result = {};
+    for (const name of names) {
+      if (entries[name]) {
+        result[name] = await inflateZipEntry(bytes, view, entries[name]);
+      }
+    }
+    return result;
+  }
+
+  function parseSheetXml(sharedXml, sheetXml) {
+    const siRegex = /<si>([\s\S]*?)<\/si>/g;
+    const tRegex = /<t[^>]*>([\s\S]*?)<\/t>/g;
+    const shared = [];
+    let siMatch;
+    while ((siMatch = siRegex.exec(sharedXml)) !== null) {
+      let text = '';
+      let tMatch;
+      tRegex.lastIndex = 0;
+      while ((tMatch = tRegex.exec(siMatch[1])) !== null) text += tMatch[1];
+      text = text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+      shared.push(text);
+    }
+
+    const rowRegex = /<row[^>]*r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g;
+    const cellRegex = /<c[^>]*r="([A-Z]+)(\d+)"[^>]*?(?:\st="([a-z]+)")?[^>]*>(?:<f>[\s\S]*?<\/f>)?(?:<v>([\s\S]*?)<\/v>)?<\/c>/g;
+    const rows = [];
+    let rowMatch;
+    while ((rowMatch = rowRegex.exec(sheetXml)) !== null) {
+      const cells = {};
+      let cellMatch;
+      cellRegex.lastIndex = 0;
+      while ((cellMatch = cellRegex.exec(rowMatch[2])) !== null) {
+        const col = cellMatch[1];
+        const type = cellMatch[3];
+        const val = cellMatch[4];
+        if (val === undefined) { cells[col] = ''; continue; }
+        cells[col] = type === 's' ? (shared[parseInt(val, 10)] || '') : val;
+      }
+      rows.push(cells);
+    }
+
+    if (rows.length === 0) return [];
+    const headerRow = rows[0];
+    const headerByCol = {};
+    Object.keys(headerRow).forEach(function (col) { headerByCol[col] = headerRow[col]; });
+
+    return rows.slice(1).map(function (r) {
+      const obj = {};
+      Object.keys(headerByCol).forEach(function (col) {
+        obj[headerByCol[col]] = r[col] || '';
+      });
+      return obj;
+    });
+  }
+
+  async function parseXlsx(arrayBuffer) {
+    const files = await readZipEntries(arrayBuffer, ['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml']);
+    if (!files['xl/worksheets/sheet1.xml']) throw new Error('Could not find sheet data inside the .xlsx file.');
+    return parseSheetXml(files['xl/sharedStrings.xml'] || '', files['xl/worksheets/sheet1.xml']);
+  }
+
+  function detectCarrierFromService(service) {
+    if (!service) return null;
+    if (/usps/i.test(service)) return 'USPS';
+    if (/ups/i.test(service)) return 'UPS';
+    return null;
+  }
+
+  function buildAddressFromImportRow(row) {
+    const lines = [];
+    if (row['Recipient']) lines.push(row['Recipient']);
+    if (row['Company']) lines.push(row['Company']);
+    if (row['Address Line 1']) lines.push(row['Address Line 1']);
+    if (row['Address Line 2']) lines.push(row['Address Line 2']);
+    const cityStateZip = [row['City'], row['State']].filter(Boolean).join(', ') + (row['Zipcode'] ? ' ' + row['Zipcode'] : '');
+    if (cityStateZip.trim()) lines.push(cityStateZip.trim());
+    return lines.join('\n');
+  }
+
+  let importedRows = [];
+
+  function renderImportRows() {
+    const container = document.getElementById('importRows');
+    const importBtn = document.getElementById('importBtn');
+    if (importedRows.length === 0) {
+      container.style.display = 'none';
+      importBtn.style.display = 'none';
+      return;
+    }
+    container.innerHTML = importedRows.map(function (row, i) {
+      const who = row['Recipient'] || row['Company'] || '(no recipient)';
+      const where = [row['City'], row['State']].filter(Boolean).join(', ');
+      const tracking = row['Tracking Number'] || '(no tracking #)';
+      return '<label class="import-row">' +
+        '<input type="checkbox" class="import-row-check" data-index="' + i + '" checked>' +
+        '<span class="meta"><strong>' + escapeHtml(who) + '</strong> — ' + escapeHtml(tracking) +
+        (where ? ' — ' + escapeHtml(where) : '') + '</span>' +
+        '</label>';
+    }).join('');
+    container.style.display = 'block';
+    importBtn.style.display = 'block';
+  }
+
+  async function handlePirateShipFile(file) {
+    const errorEl = document.getElementById('importError');
+    errorEl.textContent = '';
+    importedRows = [];
+    renderImportRows();
+    if (!file) return;
+
+    try {
+      let rows;
+      if (/\.csv$/i.test(file.name)) {
+        rows = parseCsv(await file.text());
+      } else if (/\.xlsx$/i.test(file.name)) {
+        rows = await parseXlsx(await file.arrayBuffer());
+      } else {
+        throw new Error('Please choose a .csv or .xlsx file.');
+      }
+      importedRows = rows.filter(function (r) { return r['Tracking Number']; });
+      if (importedRows.length === 0) {
+        errorEl.textContent = 'No rows with a tracking number were found in that file.';
+      }
+      renderImportRows();
+    } catch (err) {
+      errorEl.textContent = 'Could not read that file: ' + err.message;
+    }
+  }
+
+  const pirateShipFileInput = document.getElementById('pirateShipFile');
+  const pirateShipDropZone = document.getElementById('pirateShipDropZone');
+
+  pirateShipDropZone.addEventListener('click', function () {
+    pirateShipFileInput.click();
+  });
+
+  pirateShipFileInput.addEventListener('change', function (e) {
+    handlePirateShipFile(e.target.files[0]);
+  });
+
+  pirateShipDropZone.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    pirateShipDropZone.classList.add('dragover');
+  });
+
+  pirateShipDropZone.addEventListener('dragleave', function () {
+    pirateShipDropZone.classList.remove('dragover');
+  });
+
+  pirateShipDropZone.addEventListener('drop', function (e) {
+    e.preventDefault();
+    pirateShipDropZone.classList.remove('dragover');
+    handlePirateShipFile(e.dataTransfer.files[0]);
+  });
+
+  document.getElementById('importBtn').addEventListener('click', function () {
+    const checks = document.querySelectorAll('.import-row-check:checked');
+    const selected = Array.prototype.map.call(checks, function (c) { return importedRows[parseInt(c.dataset.index, 10)]; });
+    if (selected.length === 0) return;
+
+    const trackingNums = selected.map(function (r) { return r['Tracking Number']; }).filter(Boolean);
+    ensureTrackingBoxCount(trackingNums.length);
+    const boxes = trackingGridEl.querySelectorAll('.tracking-box');
+    trackingNums.forEach(function (num, i) { boxes[i].value = num; });
+
+    const address = buildAddressFromImportRow(selected[0]);
+    if (address) document.getElementById('shipTo').value = address;
+
+    const carrier = detectCarrierFromService(selected[0]['Service']);
+    if (carrier) currentCarrier = carrier;
+    updateCarrierUI();
+
+    generateBlock();
+  });
+
+  function clearForm() {
+    ['invoiceUrl', 'invoiceNumber', 'invoiceAmount', 'poNumber', 'orderDescription', 'shipTo', 'estimatedDelivery', 'waveInvoiceText'].forEach(function (id) {
+      document.getElementById(id).value = '';
+    });
+    updateDateHasValue();
+    document.getElementById('invoiceParseError').textContent = '';
+    ['invoiceNumberCheck', 'invoiceAmountCheck', 'shipToCheck', 'orderDescriptionCheck'].forEach(function (id) {
+      document.getElementById(id).style.display = 'none';
+    });
+
+    currentCarrier = 'UPS';
+    lastUspsChoice = false;
+    updateCarrierUI();
+
+    trackingGridEl.innerHTML = '';
+    for (let i = 0; i < INITIAL_TRACKING_BOXES; i++) addTrackingBox();
+    document.getElementById('trackingWarnings').innerHTML = '';
+
+    document.getElementById('pirateShipFile').value = '';
+    importedRows = [];
+    renderImportRows();
+    document.getElementById('importError').textContent = '';
+
+    outputEl.innerHTML = '';
+    copyBtn.disabled = true;
+    statusEl.textContent = '';
+  }
+
+  document.getElementById('clearBtn').addEventListener('click', clearForm);
+  document.getElementById('generateBtn').addEventListener('click', generateBlock);
+  copyBtn.addEventListener('click', copyBlock);
+  document.addEventListener('input', generateBlock);
+  document.addEventListener('change', generateBlock);
+})();
+</script>
+
+</body>
+</html>
